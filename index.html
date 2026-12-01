@@ -61,7 +61,7 @@ fd=d=>new Date(d).toLocaleDateString('it-IT',{day:'2-digit',month:'short',year:'
 function hold(){const T={},H={};
 S.tx.filter(t=>t.b=='TR'&&(t.k=='buy'||t.k=='sell')).sort((a,b)=>a.d<b.d?-1:1).forEach(t=>{
  const h=T[t.i]||(T[t.i]={q:0,c:0,n:t.n,as:t.as});
- if(t.k=='buy'){h.q+=t.q;h.c+=-t.a+t.f}else{const av=h.q?h.c/h.q:0;h.c-=av*-t.q;h.q+=t.q}h.p=t.p});
+ if(t.k=='buy'){h.q+=t.q;h.c+=-t.a+t.f+(t.t||0)}else{const av=h.q?h.c/h.q:0;h.c-=av*-t.q;h.q+=t.q}h.p=t.p});
 const add=(i,n,as,b,q,c,v)=>{const h=H[i]||(H[i]={i,n,as,q:0,c:0,v:0,s:{}});h.q+=q;h.c+=c;h.v+=v;h.s[b]=(h.s[b]||0)+v};
 Object.entries(T).forEach(([i,h])=>{if(Math.abs(h.q)>1e-6)add(i,h.n,h.as,'TR',h.q,h.c,h.q*((S.px[i]||{}).p||h.p))});
 Object.entries(S.fid).forEach(([i,f])=>add(i,f.n,'FUND','Fideuram',f.q,f.c,f.v));
@@ -98,7 +98,7 @@ function sel(l,k,o){const v=(S.rm||{u:7,b:30})[k];return `<div class="row"><span
 
 function real(){const P={},sales=[];
 S.tx.filter(t=>t.k=='buy'||t.k=='sell').sort((a,b)=>a.d<b.d?-1:1).forEach(t=>{const k=t.b+(t.i||t.n),h=P[k]||(P[k]={q:0,c:0});
- if(t.k=='buy'){h.q+=t.q;h.c+=t.b=='TR'?-t.a+t.f:-t.a}
+ if(t.k=='buy'){h.q+=t.q;h.c+=(t.b=='TR'?-t.a+t.f:-t.a)+(t.t||0)}
  else{const qs=-t.q,cost=(h.q?h.c/h.q:0)*qs;sales.push({d:t.d,b:t.b,n:t.n,q:qs,c:cost,p:(t.b=='TR'?t.a-t.f:t.a)-(t.t||0),g:t.b=='TR'?t.a:t.a+t.f,f:t.f,x:t.t||0});h.c-=cost;h.q-=qs}});
 return{sales,ints:S.tx.filter(t=>t.l=='INTEREST_PAYMENT').map(t=>({d:t.d,g:t.a,t:t.t,net:t.a-t.t})).sort((a,b)=>a.d<b.d?1:-1),divs:S.tx.filter(t=>t.l=='DIVIDEND').map(t=>({d:t.d,n:t.n,g:t.a,t:t.t,net:t.a-t.t})).sort((a,b)=>a.d<b.d?1:-1)}}
 
@@ -116,10 +116,10 @@ ${l?`<div class="card"><div class="row"><span>Valore attuale</span><b>${eur(l.v)
 <div class="mu">Un punto per ogni importazione: più spesso aggiorni, più il grafico è ricco. Tocca il rendimento per passare da % a euro.</div>`}
 
 function vR(){const{sales,divs,ints}=real(),it=ints.reduce((a,x)=>a+x.net,0),rs=sales.reduce((a,s)=>a+s.p-s.c,0),dv=divs.reduce((a,x)=>a+x.net,0),T=sum(hold()),lat=T.v-T.c,tot=lat+rs+dv+it,
-buys=S.tx.filter(t=>t.k=='buy').reduce((a,t)=>a+(t.b=='TR'?-t.a+t.f:-t.a),0),
+buys=S.tx.filter(t=>t.k=='buy').reduce((a,t)=>a+(t.b=='TR'?-t.a+t.f:-t.a)+(t.t||0),0),
 cum=d=>sales.filter(s=>s.d<=d).reduce((a,s)=>a+s.p-s.c,0)+divs.concat(ints).filter(x=>x.d<=d).reduce((a,x)=>a+x.net,0),
 ev=sales.map(s=>[s.d,s.p-s.c]).concat(divs.concat(ints).map(x=>[x.d,x.net])).sort((a,b)=>a[0]<b[0]?-1:1);let c=0;
-const xr=xirr(S.tx.filter(t=>t.k=='buy'||t.k=='sell').map(t=>[t.d,(t.b=='TR'?t.a-t.f:t.a)-(t.k=='sell'?t.t||0:0)]).concat(divs.map(x=>[x.d,x.net]),[[today(),T.v]]).sort((a,b)=>a[0]<b[0]?-1:1)),st=ev.map(e=>[e[0],c+=e[1]]),tp=S.snap.map(s=>[s.d,s.v-s.c+cum(s.d)]),sg=v=>(v>=0?'+':'')+eur(v),
+const xr=xirr(S.tx.filter(t=>t.k=='buy'||t.k=='sell').map(t=>[t.d,(t.b=='TR'?t.a-t.f:t.a)-(t.t||0)]).concat(divs.map(x=>[x.d,x.net]),[[today(),T.v]]).sort((a,b)=>a[0]<b[0]?-1:1)),st=ev.map(e=>[e[0],c+=e[1]]),tp=S.snap.map(s=>[s.d,s.v-s.c+cum(s.d)]),sg=v=>(v>=0?'+':'')+eur(v),
 row=(l,v)=>`<div class="row"><span>${l}</span><b class="${cl(v)}">${sg(v)}</b></div>`;
 return `<div class="mu">Rendimento totale</div><div class="big ${cl(tot)}">${sg(tot)}</div><div class="mu">${buys?pc(tot/buys)+' su '+eur(buys)+' acquistati':''}</div>
 <div class="card" style="margin-top:14px">${row('Latente (titoli in portafoglio)',lat)}${row('Realizzato da vendite',rs)}${row('Dividendi netti',dv)}${row('Interessi sulla liquidità (netti)',it)}
@@ -131,14 +131,19 @@ return `<div class="mu">Rendimento totale</div><div class="big ${cl(tot)}">${sg(
 <h2>Interessi sulla liquidità</h2><div class="card">${ints.length?ints.map(x=>`<div class="row"><div><div>Interessi</div><div class="mu">${fd(x.d)} · lordo ${eur(x.g)} · ritenuta ${eur(x.t)}</div></div><b class="pos">+${eur(x.net)}</b></div>`).join(''):'<span class="mu">Nessun interesse.</span>'}</div>
 <div class="mu">Il realizzato usa il prezzo medio di carico ed è al netto di commissioni e imposte sulle vendite. L’imposta di bollo è nei Costi e non entra nel rendimento; l’annualizzato esclude gli interessi. Per i dividendi serve il CSV di Trade Republic. Il rendimento annualizzato tiene conto di date e importi di acquisti, vendite e dividendi, ma su pochi mesi è poco significativo.</div>`}
 
-function vC(){const u=UT||today(),B={TR:'Trade Republic',FD:'Fideuram'},E=[],K={c:'Commissioni',v:'Imposte su vendite',d:'Imposte su dividendi',i:'Imposte su interessi',a:'Imposte su acquisti (TTF)',o:'Imposta di bollo e altre'};
-S.tx.forEach(t=>{if(t.d>u)return;if(t.f)E.push({d:t.d,b:t.b,l:t.n||'',x:t.f,k:'c'});
+function vC(){const u=UT||today(),B={TR:'Trade Republic',FD:'Fideuram'},E=[],K={cb:'Commissioni su acquisti',c:'Commissioni su vendite',v:'Imposte su vendite',d:'Imposte su dividendi',i:'Imposte su interessi',a:'Imposte su acquisti (TTF)',o:'Imposta di bollo e altre'};
+S.tx.forEach(t=>{if(t.d>u)return;if(t.f)E.push({d:t.d,b:t.b,l:t.n||'',x:t.f,k:t.k=='buy'?'cb':'c'});
  if(t.t)E.push({d:t.d,b:t.b,l:t.k=='x'?(t.l=='DIVIDEND'?t.n:t.l=='INTEREST_PAYMENT'?'Interessi':t.l):t.n,x:t.t,k:t.k=='sell'?'v':t.k=='buy'?'a':t.l=='DIVIDEND'?'d':t.l=='INTEREST_PAYMENT'?'i':'o'})});
 const s=(k,b)=>E.filter(e=>(!k||e.k==k)&&(!b||e.b==b)).reduce((a,e)=>a+e.x,0);
+const ab=s('cb')+s('a'),pu=s()-ab,sub=ks=>ks.map(k=>`<div class="row mu"><span>${K[k]}</span><span>${eur(s(k))}</span></div>`).join('');
 return `<h2>Costi e tasse fino al</h2><input type="date" value="${u}" onchange="UT=this.value;render()">
 <div class="card" style="margin-top:12px"><div class="mu">Totale pagato</div><div class="big" style="font-size:32px">${eur(s())}</div>
 ${Object.keys(K).map(k=>`<div class="row"><span>${K[k]}</span><b>${eur(s(k))}</b></div>`).join('')}
 ${['TR','FD'].map(b=>`<div class="row mu"><span>${B[b]}</span><span>${eur(s(0,b))}</span></div>`).join('')}</div>
+<h2>Assorbiti o puri</h2><div class="card"><div class="bar"><i style="width:${ab/(s()||1)*100}%;background:#5eead4"></i><i style="width:${pu/(s()||1)*100}%;background:#fb7185"></i></div>
+<div class="row"><div><b>Assorbiti dal rendimento latente</b><div class="mu">${pc(ab/(s()||1))} del totale, già nel costo di carico</div></div><b>${eur(ab)}</b></div>${sub(['cb','a'])}
+<div class="row"><div><b>Costi puri</b><div class="mu">${pc(pu/(s()||1))} del totale, non nel costo di carico</div></div><b>${eur(pu)}</b></div>${sub(['c','v','d','i','o'])}
+<div class="mu" style="margin-top:8px">Commissioni e imposte sulle vendite sono tolte anche dall’incasso nel Realizzato.</div></div>
 ${Object.keys(K).filter(k=>E.some(e=>e.k==k)).map(k=>`<h2>${K[k]} · ${eur(s(k))}</h2><div class="card">${E.filter(e=>e.k==k).sort((a,b)=>a.d<b.d?1:-1).slice(0,60).map(e=>`<div class="row"><div><div>${e.l}</div><div class="mu">${fd(e.d)} · ${B[e.b]}</div></div><b>${eur(e.x)}</b></div>`).join('')}</div>`).join('')}
 <div class="mu">Per Fideuram la commissione è la differenza tra controvalore e quantità × prezzo; le sue imposte non sono nei file.</div>`}
 
